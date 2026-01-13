@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Psych-Lingo</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #27ae60;
+            --fail-color: #e74c3c;
+            --bg-color: #f4f6f7;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        h2 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+        }
+
+        /* 3D Card */
+        .card-container {
+            perspective: 1000px;
+            width: 300px;
+            height: 400px;
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 15px;
+            background: white;
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .card-front {
+            color: var(--primary-color);
+            font-size: 2em;
+            font-weight: bold;
+            border-bottom: 4px solid var(--primary-color);
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .definition {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .example {
+            font-style: italic;
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 20px;
+        }
+
+        button {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+            color: white;
+            font-weight: bold;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .btn-unknown {
+            background-color: var(--fail-color);
+        }
+
+        .btn-known {
+            background-color: var(--accent-color);
+        }
+
+        .progress {
+            margin-top: 20px;
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <h2>Psych-Lingo Memory</h2>
+
+    <div class="card-container" onclick="flipCard()">
+        <div class="card" id="flashcard">
+            <div class="card-face card-front">
+                <span id="word-text">Loading...</span>
+                <span style="font-size: 0.4em; margin-top: 10px; color: #999;">Click to reveal</span>
+            </div>
+            <div class="card-face card-back">
+                <div class="definition" id="word-def"></div>
+                <div class="example" id="word-ex"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-unknown" onclick="handleResult(false)">Hard</button>
+        <button class="btn-known" onclick="handleResult(true)">Easy</button>
+    </div>
+
+    <div class="progress">
+        <span id="progress-text">0</span> remaining
+    </div>
+
+    <script>
+        // Python-like List of Dictionaries
+        const vocabularyDB = [
+            { word: 'Arbitrage', def: 'Buying and selling the same asset in different markets to profit from price differences', ex: 'Arbitrage involves buying and selling the same asset in different markets.' },
+            { word: 'Cognitive Bias', def: 'A systematic pattern in how we judge, influenced by our perspectives and experiences', ex: 'Investors often suffer from cognitive bias during market volatility.' },
+            { word: 'Derivative', def: 'A financial instrument whose value is derived from an underlying asset', ex: 'Options and futures are common types of derivatives.' },
+            { word: 'Heuristics', def: 'A mental shortcut used to make quick decisions', ex: 'Heuristics can help us make quick decisions but may lead to errors.' },
+            { word: 'Liquidity', def: 'The ease with which an asset can be bought or sold without affecting its price', ex: 'High liquidity ensures that an asset can be sold quickly without affecting its price.' }
+        ];
+
+        let currentQueue = [...vocabularyDB];
+        let currentCardIndex = 0;
+        let isFlipped = false;
+
+        const cardElement = document.getElementById('flashcard');
+        const wordText = document.getElementById('word-text');
+        const wordDef = document.getElementById('word-def');
+        const wordEx = document.getElementById('word-ex');
+        const progressText = document.getElementById('progress-text');
+
+        function loadCard() {
+            if (currentQueue.length === 0) {
+                alert('Great job! You\'ve reviewed all the words.');
+                currentQueue = [...vocabularyDB]; // Fisher-Yates Shuffle
+                
+                // Shuffle: Swap with random element
+                for (let i = currentQueue.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [currentQueue[i], currentQueue[j]] = [currentQueue[j], currentQueue[i]];
+                }
+            }
+
+            const currentWord = currentQueue[0];
+            wordText.textContent = currentWord.word + ' ...';
+            wordDef.textContent = currentWord.def;
+            wordEx.textContent = currentWord.ex;
+            progressText.textContent = currentQueue.length;
+            isFlipped = false;
+            cardElement.classList.remove('flipped');
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            if (isFlipped) {
+                cardElement.classList.add('flipped');
+            } else {
+                cardElement.classList.remove('flipped');
+            }
+        }
+
+        function handleResult(known) {
+            // Active Recall
+            if (!isFlipped) {
+                flipCard();
+                setTimeout(() => {
+                    return;
+                }, 600);
+                return;
+            }
+
+            const currentWord = currentQueue.shift();
+
+            if (!known) {
+                // FIFO - Put back to queue
+                currentQueue.push(currentWord);
+                console.log(`${currentWord.word}: Need more practice`);
+            } else {
+                console.log(`${currentWord.word}: Mastered!`);
+            }
+
+            loadCard();
+        }
+
+        loadCard();
+    </script>
+</body>
+</html>
